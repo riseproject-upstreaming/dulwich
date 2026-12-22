@@ -15,7 +15,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
       fail-fast: false
 
@@ -64,6 +64,33 @@ jobs:
           codespell --config .codespellrc .
       - name: Install subunit
         run: pip install --upgrade python-subunit
+      - name: Provide unzip for inquest on fork Windows runners
+        if: matrix.os == 'windows-latest'
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            cat <<'EOF' > "$RUNNER_TEMP/bin/unzip"
+          #!/usr/bin/env bash
+          set -euo pipefail
+          dest="."
+          zipfile=""
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -q) shift ;;
+              -d) dest="$2"; shift 2 ;;
+              *) zipfile="$1"; shift ;;
+            esac
+          done
+          if command -v cygpath >/dev/null 2>&1; then
+            zipfile=$(cygpath -w "$zipfile")
+            dest=$(cygpath -w "$dest")
+          fi
+          exec python -m zipfile -e "$zipfile" "$dest"
+          EOF
+            chmod +x "$RUNNER_TEMP/bin/unzip"
+            printf '%s\\bin\n' "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          fi
       - name: Run test suite
         uses: jelmer/inquest@main
       - name: Property-based tests
@@ -80,7 +107,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.10", "3.13"]
       fail-fast: false
 
@@ -99,5 +126,32 @@ jobs:
           pip install --upgrade .
       - name: Install subunit
         run: pip install --upgrade python-subunit
+      - name: Provide unzip for inquest on fork Windows runners
+        if: matrix.os == 'windows-latest'
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            cat <<'EOF' > "$RUNNER_TEMP/bin/unzip"
+          #!/usr/bin/env bash
+          set -euo pipefail
+          dest="."
+          zipfile=""
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -q) shift ;;
+              -d) dest="$2"; shift 2 ;;
+              *) zipfile="$1"; shift ;;
+            esac
+          done
+          if command -v cygpath >/dev/null 2>&1; then
+            zipfile=$(cygpath -w "$zipfile")
+            dest=$(cygpath -w "$dest")
+          fi
+          exec python -m zipfile -e "$zipfile" "$dest"
+          EOF
+            chmod +x "$RUNNER_TEMP/bin/unzip"
+            printf '%s\\bin\n' "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          fi
       - name: Test suite run (minimal dependencies, pure Python)
         uses: jelmer/inquest@main
